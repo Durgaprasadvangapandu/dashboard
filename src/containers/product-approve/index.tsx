@@ -1,0 +1,64 @@
+"use client";
+
+import { useState } from "react";
+import PageTitle from "@/components/shared/PageTitle";
+import AllProducts from "./products-table";
+import ProductActions from "./ProductActions";
+import ProductFilters from "./ProductFilters";
+import { useApi } from "@/context/ContextApi";
+import { useQuery, keepPreviousData } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
+
+export default function Products() {
+  const searchParams = useSearchParams();
+  const productsPage = searchParams.get("page");
+  const page = Math.trunc(Number(productsPage)) || 1;
+  const perPage = 10;
+  const [filters, setFilters] = useState({});
+  const { getProducts } = useApi();
+
+  const {
+    data: products,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
+    queryKey: ["products", page, perPage, filters],
+    queryFn: () =>
+      getProducts({ page, limit: perPage, status: "created", ...filters }),
+    placeholderData: keepPreviousData,
+    select: (productsData) => {
+      const { products, totalPages, totalProducts, page } = productsData;
+
+      return {
+        data: products,
+        pagination: {
+          items: totalProducts,
+          pages: totalPages,
+          current: page < 1 ? 1 : Math.min(page, totalPages),
+          perPage,
+          first: 1,
+          last: totalPages,
+          next: page < totalPages ? page + 1 : null,
+          prev: page > 1 ? page - 1 : null,
+        },
+      };
+    },
+  });
+
+  return (
+    <section>
+      <PageTitle>Products</PageTitle>
+
+      {/* <ProductActions /> */}
+      <ProductFilters onFilterChange={setFilters} />
+      <AllProducts
+        isError={isError}
+        isLoading={isLoading}
+        products={products}
+        perPage={perPage}
+        refetch={refetch}
+      />
+    </section>
+  );
+}
